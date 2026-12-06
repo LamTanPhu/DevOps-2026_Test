@@ -1,0 +1,89 @@
+// Jenkins job "todo-cd"  (Pipeline script from SCM, Script Path: Jenkinsfile.cd)
+// Starts automatically after job "todo-ci" succeeds, or manually with Build Now.
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+        buildDiscarder(logRotator(numToKeepStr: '10'))
+    }
+
+    triggers {
+        upstream(upstreamProjects: 'todo-ci', threshold: hudson.model.Result.SUCCESS)
+    }
+
+    parameters {
+        string(name: 'VPS_HOST', defaultValue: '', description: 'VPS IP or domain. Leave empty to skip the Deploy stage.')
+        string(name: 'VPS_USER', defaultValue: 'deploy', description: 'SSH user on the VPS')
+    }
+
+    environment {
+        // Jenkins credential "dockerhub-credentials" (Username with password / token)
+        // creates DOCKERHUB_CREDS_USR and DOCKERHUB_CREDS_PSW
+        DOCKERHUB_CREDS = credentials('dockerhub-credentials')
+        IMAGE_TAG       = "jenkins-${env.BUILD_NUMBER}"
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+                sh 'git log -1 --oneline'
+            }
+        }
+
+        stage('Build images') {
+            parallel {
+                stage('Backend') {
+                    steps {
+                        sh 'docker build -t $DOCKERHUB_CREDS_USR/todo-backend:$IMAGE_TAG -t $DOCKERHUB_CREDS_USR/todo-backend:latest ./backend'
+                    }
+                }
+                stage('Frontend') {
+                    steps {
+                        sh 'docker build -t $DOCKERHUB_CREDS_USR/todo-frontend:$IMAGE_TAG -t $DOCKERHUB_CREDS_USR/todo-frontend:latest ./frontend'
+                    }
+                }
+            }
+        }
+
+        stage('Push to Docker Hub') {
+            steps {
+                sh 'echo $DOCKERHUB_CREDS_PSW | docker login -u $DOCKERHUB_CREDS_USR --password-stdin'
+                sh '''
+                    docker push $DOCKERHUB_CREDS_USR/todo-backend:$IMAGE_TAG
+                    docker push $DOCKERHUB_CREDS_USR/todo-backend:latest
+                    docker push $DOCKERHUB_CREDS_USR/todo-frontend:$IMAGE_TAG
+                    docker push $DOCKERHUB_CREDS_USR/todo-frontend:latest
+                '''
+            }
+        }
+
+        stage('Deploy to VPS') {
+            when { expression { params.VPS_HOST?.trim() } }
+            steps {
+                // Jenkins credential "vps-ssh-key" (SSH Username with private key)
+                withCredentials([sshUserPrivateKey(credentialsId: 'vps-ssh-key', keyFileVariable: 'SSH_KEY')]) {
+                    sh '''
+                        ssh -i "$SSH_KEY" -o StrictHostKeyChecking=accept-new ${VPS_USER}@${VPS_HOST} "
+                            cd /opt/todo &&
+                            docker compose -f docker-compose.prod.yml pull &&
+                            docker compose -f docker-compose.prod.yml up -d --remove-orphans &&
+                            docker image prune -f &&
+                            docker compose -f docker-compose.prod.yml ps
+                        "
+                    '''
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            sh 'docker logout || true'
+        }
+        success { echo "CD OK - images tagged ${IMAGE_TAG} and latest" }
+        failure { echo 'CD FAILED - check the stage logs above' }
+    }
+}

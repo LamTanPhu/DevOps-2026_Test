@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    name: Build & check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 18
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+
+      - name: Backend - install & syntax check
+        working-directory: backend
+        run: |
+          npm ci
+          node --check server.js
+
+      - name: Frontend - install & build
+        working-directory: frontend
+        env:
+          CI: "false"
+          REACT_APP_API_URL: /api
+        run: |
+          npm ci --legacy-peer-deps
+          npm run build
+
+      - name: Validate docker-compose files
+        run: |
+          docker compose -f docker-compose.yml config -q
+          DOCKERHUB_USERNAME=ci JWT_SECRET=ci docker compose -f docker-compose.prod.yml config -q
+
+      - name: Build Docker images (no push)
+        run: |
+          docker build -t todo-backend:ci ./backend
+          docker build -t todo-frontend:ci ./frontend
