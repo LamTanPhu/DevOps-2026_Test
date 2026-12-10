@@ -24,7 +24,7 @@ pipeline {
         stage('Validate') {
             steps {
                 sh 'docker compose -f docker-compose.yml config -q'
-                sh 'DOCKERHUB_USERNAME=ci JWT_SECRET=ci docker compose -f docker-compose.prod.yml config -q'
+                sh 'DOCKERHUB_USERNAME=ci JWT_SECRET=ci GRAFANA_ADMIN_PASSWORD=ci docker compose -f docker-compose.prod.yml config -q'
             }
         }
 
