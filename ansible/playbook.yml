@@ -1,0 +1,9 @@
+---
+- name: Install Docker and deploy the Todo app
+  hosts: todo
+  become: true
+  vars_files:
+    - secrets.yml
+  roles:
+    - docker
+    - app

@@ -1,0 +1,55 @@
+---
+- name: Create the app directory
+  ansible.builtin.file:
+    path: "{{ app_dir }}"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0755"
+
+- name: Copy the production compose file
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../docker-compose.prod.yml"
+    dest: "{{ app_dir }}/docker-compose.prod.yml"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0644"
+
+- name: Copy the monitoring configuration (Prometheus + Grafana)
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../monitoring"
+    dest: "{{ app_dir }}/"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: preserve
+
+- name: Write the .env file with the secrets
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ app_dir }}/.env"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0600"
+
+- name: Pull the latest images from Docker Hub
+  ansible.builtin.command:
+    cmd: docker compose -f docker-compose.prod.yml pull
+    chdir: "{{ app_dir }}"
+  changed_when: true
+
+- name: Start (or update) the stack
+  ansible.builtin.command:
+    cmd: docker compose -f docker-compose.prod.yml up -d --remove-orphans
+    chdir: "{{ app_dir }}"
+  changed_when: true
+
+- name: Show running containers
+  ansible.builtin.command:
+    cmd: docker compose -f docker-compose.prod.yml ps
+    chdir: "{{ app_dir }}"
+  register: compose_ps
+  changed_when: false
+
+- name: Print container status
+  ansible.builtin.debug:
+    var: compose_ps.stdout_lines

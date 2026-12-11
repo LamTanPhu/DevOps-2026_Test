@@ -27,6 +27,7 @@ frontend/.env
 *.pem
 *.key
 id_rsa*
+todo_vps
 *.vault_pass
 vault_pass*
 
@@ -37,10 +38,11 @@ vault_pass*
 crash.log
 *.tfvars
 !terraform.tfvars.example
-.terraform.lock.hcl
 
 # ---------- Ansible ----------
 *.retry
+ansible/inventory.ini
+ansible/secrets.yml
 
 # ---------- Docker data volumes (if bind-mounted locally) ----------
 mongo-data/

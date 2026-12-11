@@ -1,0 +1,3 @@
+app_dir: /opt/todo
+dockerhub_username: gmboi
+image_tag: latest
