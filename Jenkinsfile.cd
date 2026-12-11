@@ -15,7 +15,7 @@ pipeline {
 
     parameters {
         string(name: 'VPS_HOST', defaultValue: '', description: 'VPS IP or domain. Leave empty to skip the Deploy stage.')
-        string(name: 'VPS_USER', defaultValue: 'deploy', description: 'SSH user on the VPS')
+        string(name: 'VPS_USER', defaultValue: 'root', description: 'SSH user on the VPS')
     }
 
     environment {

@@ -1,0 +1,4 @@
+# Optional. Copy to terraform.tfvars (ignored by Git) only if you want to change defaults.
+# region           = "sgp1"
+# size             = "s-1vcpu-2gb"
+# allowed_ssh_cidr = ["YOUR.PUBLIC.IP/32"]
