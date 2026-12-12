@@ -1,33 +1,18 @@
 function taskReducer(tasks, action) {
-    console.log("taskreducer");
     switch (action.type) {
-        // eslint-disable-next-line no-lone-blocks
+        // task = the saved task returned by the server (it has its real _id)
         case "ADD_TASK": {
-            return [
-                ...tasks,
-                {
-                    title: action.title,
-                    description: action.description,
-                    completed: false
-                }
-            ]
+            return [...tasks, action.task]
         }
         case "SET_TASK": {
             return action.payload
         }
-        case "REMOVE_TASK": {
-            return tasks.filter((task, index) => index !== action.id)
+        // task = the updated task returned by the server (PUT or PATCH)
+        case "UPDATE_TASK": {
+            return tasks.map((task) => task._id === action.task._id ? action.task : task)
         }
-        case "MARK_DONE": {
-            return tasks.map((task, index) => {
-                if (index === action.id) {
-                    return {
-                        ...task,
-                        completed: !task.completed
-                    }
-                }
-                return task
-            })
+        case "REMOVE_TASK": {
+            return tasks.filter((task) => task._id !== action._id)
         }
         default: {
             throw Error("Unknown Action" + action.type)

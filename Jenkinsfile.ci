@@ -28,6 +28,13 @@ pipeline {
             }
         }
 
+        // Runs the backend unit tests (the "test" stage of backend/Dockerfile)
+        stage('Backend tests') {
+            steps {
+                sh 'docker build --target test -t todo-backend-test:ci-$BUILD_NUMBER ./backend'
+            }
+        }
+
         // The Dockerfiles run npm install / npm run build, so a successful
         // image build also proves the code installs and compiles.
         stage('Build images') {
@@ -48,7 +55,7 @@ pipeline {
 
     post {
         always {
-            sh 'docker rmi todo-backend:ci-$BUILD_NUMBER todo-frontend:ci-$BUILD_NUMBER || true'
+            sh 'docker rmi todo-backend:ci-$BUILD_NUMBER todo-frontend:ci-$BUILD_NUMBER todo-backend-test:ci-$BUILD_NUMBER || true'
         }
         success { echo 'CI OK' }
         failure { echo 'CI FAILED - check the stage logs above' }
