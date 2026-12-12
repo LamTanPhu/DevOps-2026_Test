@@ -120,7 +120,7 @@ jobs:
       - name: Register / add task / list / delete + Prometheus targets + Grafana
         env:
           GRAFANA_PASSWORD: CHANGE_ME   # = GRAFANA_ADMIN_PASSWORD in .env.example
-        run: ./scripts/smoke-test.sh
+        run: bash ./scripts/smoke-test.sh
 
       - name: Show container logs if something failed
         if: failure()
