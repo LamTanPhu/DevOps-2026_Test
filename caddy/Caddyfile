@@ -1,0 +1,11 @@
+# HTTPS for the domain: Caddy gets a free Let's Encrypt certificate and renews it by itself.
+# Plain http://domain is redirected to https://domain automatically.
+{$DOMAIN}, www.{$DOMAIN} {
+	reverse_proxy frontend:80
+}
+
+# Everything else on port 80 (e.g. http://<server ip>) is served as plain HTTP.
+# The pipeline health checks (Ansible, Jenkins, GitHub Actions) call the server by IP and need this.
+:80 {
+	reverse_proxy frontend:80
+}

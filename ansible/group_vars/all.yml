@@ -4,7 +4,9 @@ dockerhub_username: gmboi        # must match the Docker Hub account the pipelin
 image_tag: latest
 timezone: Asia/Ho_Chi_Minh
 
+# Your domain. Its DNS A records (@ and www) must point to the VPS BEFORE you run the playbook,
+# otherwise Caddy cannot get the HTTPS certificate.
+domain: doodooapp.io.vn
+
 # Public address of the app, used in password-reset e-mails.
-# Put your domain here once DNS points to the VPS, e.g. https://todo.example.com
-# (leave empty to fall back to http://<server ip>)
-app_url: ""
+app_url: "https://doodooapp.io.vn"

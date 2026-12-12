@@ -1,7 +1,7 @@
 # Production compose: pulls the images built by the CI/CD pipelines
 # (no "build:" sections). Used on the VPS: Ansible copies it to /opt/todo
 # together with the monitoring/ folder and a .env file with the secrets.
-#   App:     http://<vps>        Grafana: http://<vps>:3001
+#   App:     https://<domain> (http://<vps ip> also works)   Grafana: http://<vps>:3001
 #   Prometheus and the backend are NOT published to the internet.
 
 # Keep container logs from filling the disk
@@ -47,10 +47,27 @@ services:
     container_name: todo-frontend
     restart: unless-stopped
     logging: *default-logging
-    ports:
-      - "80:80"
     depends_on:
       backend:
+        condition: service_healthy
+
+  # ---------------- HTTPS reverse proxy ----------------
+  caddy:
+    image: caddy:2.8-alpine
+    container_name: caddy
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./caddy:/etc/caddy:ro
+      - caddy-data:/data      # certificates: keep them, Let's Encrypt limits how many you can request
+      - caddy-config:/config
+    depends_on:
+      frontend:
         condition: service_healthy
 
   # ---------------- Monitoring ----------------
@@ -118,6 +135,8 @@ services:
       - prometheus
 
 volumes:
+  caddy-data:
+  caddy-config:
   mongo-data:
   prometheus-data:
   grafana-data:
