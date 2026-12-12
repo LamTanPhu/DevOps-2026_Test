@@ -21,7 +21,9 @@ const forgotPassword = async (req, res) => {
     await user.save();
     
     //Send email with reset token
-    const resetUrl = `https://todo-app-b96a5.web.app/resetPassword?token=${resetToken}`;
+    // APP_URL = public address of this deployment, e.g. https://todo.example.com
+    const appUrl = (process.env.APP_URL || "http://localhost:3000").replace(/\/+$/, "");
+    const resetUrl = `${appUrl}/resetPassword?token=${resetToken}`;
     var transporter = createTransport({
         service: 'gmail',
         host: 'smtp.gmail.com',
@@ -34,7 +36,7 @@ const forgotPassword = async (req, res) => {
     });
 
     var mailOptions = {
-        from: 'alok.yadav6000@gmail.com',
+        from: process.env.GMAIL_USERNAME,
         to: email,
         subject: "Reset Password",
         html:`<h1>Reset Password</h1><h2>Click on the link to reset your password</h2><h3>${resetUrl}</h3>`
@@ -56,7 +58,6 @@ const resetPassword = async (req, res) => {
     const { token, password } = req.body;
     
     // Verify reset token
-    console.log("token: ", token);
     const user = await userModel.findOne({ resetToken:token });
     if (!user) {
       return res.status(400).json({ message: 'Invalid token' });

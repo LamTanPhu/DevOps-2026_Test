@@ -1,3 +1,10 @@
+# Non-secret settings (secrets live in secrets.yml, which is not committed)
 app_dir: /opt/todo
-dockerhub_username: gmboi
+dockerhub_username: gmboi        # must match the Docker Hub account the pipelines push to
 image_tag: latest
+timezone: Asia/Ho_Chi_Minh
+
+# Public address of the app, used in password-reset e-mails.
+# Put your domain here once DNS points to the VPS, e.g. https://todo.example.com
+# (leave empty to fall back to http://<server ip>)
+app_url: ""

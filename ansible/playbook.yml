@@ -1,9 +1,17 @@
 ---
+# ansible-playbook playbook.yml
+# 1) common : wait for the new VPS to finish booting, base packages, timezone
+# 2) docker : install Docker Engine + Compose plugin from Docker's official apt repo
+# 3) app    : copy compose + monitoring config, write .env, start the stack, verify it answers
 - name: Install Docker and deploy the Todo app
   hosts: todo
   become: true
   vars_files:
     - secrets.yml
   roles:
-    - docker
-    - app
+    - role: common
+      tags: [common]
+    - role: docker
+      tags: [docker]
+    - role: app
+      tags: [app]

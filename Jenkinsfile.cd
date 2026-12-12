@@ -1,5 +1,9 @@
 // Jenkins job "todo-cd"  (Pipeline script from SCM, Script Path: Jenkinsfile.cd)
 // Starts automatically after job "todo-ci" succeeds, or manually with Build Now.
+//
+// >>> EDIT THE defaultValue OF "VPS_HOST" BELOW once you have a server (IP or domain).
+// Automatic (upstream-triggered) builds cannot ask for parameters, they use the default,
+// so with 'CHANGE_ME' the images are built and pushed but the Deploy stage is skipped.
 pipeline {
     agent any
 
@@ -14,7 +18,7 @@ pipeline {
     }
 
     parameters {
-        string(name: 'VPS_HOST', defaultValue: '', description: 'VPS IP or domain. Leave empty to skip the Deploy stage.')
+        string(name: 'VPS_HOST', defaultValue: 'CHANGE_ME', description: 'VPS IP or domain. Empty or CHANGE_ME skips the Deploy stage.')
         string(name: 'VPS_USER', defaultValue: 'root', description: 'SSH user on the VPS')
     }
 
@@ -61,7 +65,7 @@ pipeline {
         }
 
         stage('Deploy to VPS') {
-            when { expression { params.VPS_HOST?.trim() } }
+            when { expression { params.VPS_HOST?.trim() && params.VPS_HOST.trim() != 'CHANGE_ME' } }
             steps {
                 // Jenkins credential "vps-ssh-key" (SSH Username with private key)
                 withCredentials([sshUserPrivateKey(credentialsId: 'vps-ssh-key', keyFileVariable: 'SSH_KEY')]) {
@@ -69,12 +73,27 @@ pipeline {
                         ssh -i "$SSH_KEY" -o StrictHostKeyChecking=accept-new ${VPS_USER}@${VPS_HOST} "
                             cd /opt/todo &&
                             docker compose -f docker-compose.prod.yml pull &&
-                            docker compose -f docker-compose.prod.yml up -d --remove-orphans &&
+                            docker compose -f docker-compose.prod.yml up -d --remove-orphans --wait --wait-timeout 180 &&
                             docker image prune -f &&
                             docker compose -f docker-compose.prod.yml ps
                         "
                     '''
                 }
+            }
+        }
+
+        // Fails the build if the new version does not answer (frontend -> backend -> MongoDB)
+        stage('Verify deployment') {
+            when { expression { params.VPS_HOST?.trim() && params.VPS_HOST.trim() != 'CHANGE_ME' } }
+            steps {
+                sh 'curl -fsS --retry 12 --retry-delay 5 --retry-connrefused --retry-all-errors http://${VPS_HOST}/api/health'
+            }
+        }
+
+        stage('Deploy skipped') {
+            when { expression { !params.VPS_HOST?.trim() || params.VPS_HOST.trim() == 'CHANGE_ME' } }
+            steps {
+                echo 'VPS_HOST is not set: images were pushed to Docker Hub but NOT deployed. Set the VPS_HOST defaultValue in Jenkinsfile.cd or run "Build with Parameters".'
             }
         }
     }

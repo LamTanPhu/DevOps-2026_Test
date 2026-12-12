@@ -2,6 +2,7 @@
 rem Runs Ansible inside a Docker container (no WSL or Python needed on Windows).
 rem Usage:   ansible\run-ansible.bat ansible todo -m ping
 rem          ansible\run-ansible.bat ansible-playbook playbook.yml
+rem Needs: Docker Desktop running, and your private key at %USERPROFILE%\.ssh\todo_vps
 pushd "%~dp0.."
 docker run --rm -it ^
   -e ANSIBLE_CONFIG=/work/ansible/ansible.cfg ^

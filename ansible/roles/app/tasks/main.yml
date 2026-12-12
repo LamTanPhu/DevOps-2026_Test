@@ -30,6 +30,7 @@
     owner: "{{ ansible_user }}"
     group: "{{ ansible_user }}"
     mode: "0600"
+  no_log: true   # keep secrets out of the Ansible output
 
 - name: Pull the latest images from Docker Hub
   ansible.builtin.command:
@@ -37,19 +38,45 @@
     chdir: "{{ app_dir }}"
   changed_when: true
 
+# --wait = do not return until every container is running (and healthy, where a healthcheck exists)
 - name: Start (or update) the stack
   ansible.builtin.command:
-    cmd: docker compose -f docker-compose.prod.yml up -d --remove-orphans
+    cmd: docker compose -f docker-compose.prod.yml up -d --remove-orphans --wait --wait-timeout 180
     chdir: "{{ app_dir }}"
   changed_when: true
+
+- name: Check that the app answers through nginx (frontend -> backend -> MongoDB)
+  ansible.builtin.uri:
+    url: http://127.0.0.1/api/health
+    status_code: 200
+    return_content: true
+  register: app_health
+  retries: 12
+  delay: 5
+  until: app_health.status == 200
+
+- name: Check that Grafana is up
+  ansible.builtin.uri:
+    url: http://127.0.0.1:3001/api/health
+    status_code: 200
+  register: app_grafana
+  retries: 12
+  delay: 5
+  until: app_grafana.status == 200
 
 - name: Show running containers
   ansible.builtin.command:
     cmd: docker compose -f docker-compose.prod.yml ps
     chdir: "{{ app_dir }}"
-  register: compose_ps
+  register: app_compose_ps
   changed_when: false
 
 - name: Print container status
   ansible.builtin.debug:
-    var: compose_ps.stdout_lines
+    var: app_compose_ps.stdout_lines
+
+- name: Print where to find the app
+  ansible.builtin.debug:
+    msg:
+      - "App:     http://{{ ansible_host | default(inventory_hostname) }}"
+      - "Grafana: http://{{ ansible_host | default(inventory_hostname) }}:3001  (user: admin)"

@@ -28,6 +28,16 @@ mongoose.connect(process.env.MONGO_URI, {
     }
 })
 
+//health check (used by Docker HEALTHCHECK, CI smoke test and deploy verification)
+app.get("/api/health", (req, res) => {
+    const dbReady = mongoose.connection.readyState === 1
+    res.status(dbReady ? 200 : 503).json({
+        status: dbReady ? "ok" : "degraded",
+        database: dbReady ? "connected" : "disconnected",
+        uptime: Math.round(process.uptime())
+    })
+})
+
 //api endpoints
 app.use("/api/user", userRouter)
 app.use("/api/task", taskRouter)

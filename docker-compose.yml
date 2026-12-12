@@ -1,8 +1,21 @@
+# Local / Docker Desktop stack: builds the images from source.
+#   docker compose up -d --build
+#   App:        http://localhost:3000      Grafana: http://localhost:3001 (admin / $GRAFANA_ADMIN_PASSWORD or "admin")
+#   Prometheus: http://localhost:9090      API health: http://localhost:3000/api/health
+
+# Keep container logs from filling the disk
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   mongo:
     image: mongo:6
     container_name: todo-mongo
     restart: unless-stopped
+    logging: *default-logging
     volumes:
       - mongo-data:/data/db
     healthcheck:
@@ -10,15 +23,18 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 20s
 
   backend:
     build: ./backend
     container_name: todo-backend
     restart: unless-stopped
+    logging: *default-logging
     environment:
       PORT: 8000
       MONGO_URI: mongodb://mongo:27017/todo
       JWT_SECRET: ${JWT_SECRET:-change_me}
+      APP_URL: ${APP_URL:-http://localhost:3000}
       GMAIL_USERNAME: ${GMAIL_USERNAME:-}
       GMAIL_PASSWORD: ${GMAIL_PASSWORD:-}
     ports:
@@ -31,16 +47,19 @@ services:
     build: ./frontend
     container_name: todo-frontend
     restart: unless-stopped
+    logging: *default-logging
     ports:
       - "3000:80"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
 
   # ---------------- Monitoring ----------------
   node-exporter:
     image: prom/node-exporter:v1.8.2
     container_name: node-exporter
     restart: unless-stopped
+    logging: *default-logging
     command:
       - "--path.procfs=/host/proc"
       - "--path.sysfs=/host/sys"
@@ -54,6 +73,7 @@ services:
     image: percona/mongodb_exporter:0.40.0
     container_name: mongodb-exporter
     restart: unless-stopped
+    logging: *default-logging
     command:
       - "--mongodb.uri=mongodb://mongo:27017"
       - "--collect-all"
@@ -66,12 +86,13 @@ services:
     image: prom/prometheus:v2.54.1
     container_name: prometheus
     restart: unless-stopped
+    logging: *default-logging
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
       - "--storage.tsdb.path=/prometheus"
       - "--storage.tsdb.retention.time=7d"
     volumes:
-      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus:/etc/prometheus:ro
       - prometheus-data:/prometheus
     ports:
       - "9090:9090"
@@ -83,6 +104,7 @@ services:
     image: grafana/grafana:11.2.0
     container_name: grafana
     restart: unless-stopped
+    logging: *default-logging
     environment:
       GF_SECURITY_ADMIN_USER: admin
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}

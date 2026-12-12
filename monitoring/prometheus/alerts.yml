@@ -1,0 +1,44 @@
+# Alert rules. They show up in Prometheus > Alerts (http://<host>:9090/alerts).
+# No Alertmanager is configured on purpose (keeps the stack small); add one if you want e-mail/Slack.
+groups:
+  - name: todo-app
+    rules:
+      - alert: TargetDown
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Scrape target {{ $labels.job }} is down"
+
+      - alert: MongoDBDown
+        expr: mongodb_up{job="mongodb"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "MongoDB is not reachable by the exporter"
+
+      - alert: HighCpuUsage
+        expr: 100 - (avg(rate(node_cpu_seconds_total{job="node",mode="idle"}[2m])) * 100) > 85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "CPU usage above 85% for 5 minutes"
+
+      - alert: HighMemoryUsage
+        expr: (1 - node_memory_MemAvailable_bytes{job="node"} / node_memory_MemTotal_bytes{job="node"}) * 100 > 90
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "RAM usage above 90% for 5 minutes"
+
+      - alert: DiskAlmostFull
+        expr: max((1 - node_filesystem_avail_bytes{job="node",fstype=~"ext4|xfs|btrfs"} / node_filesystem_size_bytes{job="node",fstype=~"ext4|xfs|btrfs"}) * 100) > 85
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "A disk is more than 85% full"

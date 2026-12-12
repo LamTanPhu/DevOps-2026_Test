@@ -1,0 +1,36 @@
+---
+# A brand-new droplet is still running cloud-init and unattended-upgrades for the first
+# minute or two. Installing packages during that time fails with
+# "Could not get lock /var/lib/dpkg/lock-frontend". Wait for it to finish first.
+- name: Wait for cloud-init to finish on the new server
+  ansible.builtin.command: cloud-init status --wait
+  register: common_cloud_init
+  changed_when: false
+  failed_when: common_cloud_init.rc not in [0, 2]   # 2 = finished with warnings, still usable
+
+- name: Update the apt cache
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+    lock_timeout: 300
+
+- name: Install base packages
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - curl
+      - gnupg
+      - htop
+      - unzip
+    state: present
+    lock_timeout: 300
+
+- name: Read the current timezone
+  ansible.builtin.command: timedatectl show --property=Timezone --value
+  register: common_timezone
+  changed_when: false
+
+- name: Set the timezone
+  ansible.builtin.command: "timedatectl set-timezone {{ timezone }}"
+  when: common_timezone.stdout != timezone
+  changed_when: true
